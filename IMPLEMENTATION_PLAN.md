@@ -59,7 +59,7 @@ disabled and the service must not be exposed as a general-purpose scanner.
 
 - [x] Python modules compile and imports work from the documented launch
   commands.
-- [x] The API starts independently of Streamlit; the UI starts independently
+- [ ] The API starts independently of Streamlit; the UI starts independently
   of the API.
 - [ ] Compose builds from a clean checkout, waits for the database, initializes
   the object-store bucket, and exposes the configured services.
