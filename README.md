@@ -84,11 +84,15 @@ model used for a non-generative task.
 
 ## Running the app
 
+Install the unified, pinned dependencies from the repository root and provide
+`DATABASE_URL`, the report-storage settings, and provider keys used by your
+enabled scan stages:
+
 ```bash
-cd python-app
-pip install -r requirements.txt
-# create a .env with GROQ_API_KEY and TINYFISH_API_KEY
-streamlit run app.py
+python -m pip install -r requirements.txt
+# Configure DATABASE_URL, S3_BUCKET, AWS credentials, GROQ_API_KEY,
+# and TINYFISH_API_KEY in your environment or .env file.
+streamlit run streamlit_app.py
 ```
 
 The Streamlit UI provides six pages: Dashboard, Single Scan, Auto Crawler,
@@ -97,34 +101,45 @@ confidence / verification log).
 
 ### Optional: HTTP API
 
-`app.py` also defines a FastAPI `app` object with `/api/v1/scans`,
-`/api/v1/sessions`, `/api/v1/reports`, and `/health` routes. To serve it:
+The FastAPI application is a separate entry point with `/api/v1/scans`,
+`/api/v1/sessions`, `/api/v1/reports`, and `/health` routes. To serve it from
+the repository root:
 
 ```bash
-uvicorn app:app --port 8000
+uvicorn backend.api.main:app --port 8000
 ```
 
-This shares the same `pipeline.py` and `scan_session.py` as the Streamlit
-UI - scans created via either interface appear in the same session store.
-See `api/routes/scans.py` for the async create-then-poll contract.
+The API and Streamlit UI use the same backend pipeline and session store.
+See `backend/api/routes/scans.py` for the create-then-poll contract.
+
+### Docker Compose
+
+From `backend/deployment`, start the API, UI, PostgreSQL, and LocalStack
+services with:
+
+```bash
+docker compose up --build
+```
+
+The API is available at `http://localhost:8000` and the Streamlit UI at
+`http://localhost:8501`. Compose binds both services to loopback, waits for
+PostgreSQL and LocalStack health checks, and initializes the S3 reports
+bucket. Active form fuzzing remains disabled until target-scoped
+authorization is implemented. Set `GROQ_API_KEY` and `TINYFISH_API_KEY` in
+the environment before starting scans that use those providers.
 
 ## Directory structure
 
 ```
-python-app/
-├── app.py              # Streamlit entry point + FastAPI app object
-├── pipeline.py         # 7+1 agent orchestrator, rate limiting, domain guard
-├── model_router.py     # per-task model selection + confidence escalation
-├── confidence.py       # consensus confidence (detector + verifier)
-├── prompt_guard.py      # injection detection/sanitization
-├── output_validator.py # JSON schema validation for agent outputs
-├── scan_context.py     # shared cross-agent memory for one scan
-├── scan_session.py     # SQLite-backed ScanSession model (source of truth)
-├── crawler_state.py    # Auto Crawler queue/visited-set (file-based, intentional)
-├── monitored_sites.py  # scheduled recurring scans + webhook notifications
-├── agents/             # one module per pipeline agent
-├── ui/                  # Streamlit pages
-└── api/routes/          # optional FastAPI HTTP interface
+backend/
+├── api/                 # FastAPI entry point and route handlers
+├── agents/              # one module per pipeline agent
+├── services/            # pipeline support, database, and session services
+├── storage/             # S3 report storage
+└── pipeline.py          # agent orchestrator
+ui/                      # Streamlit pages
+streamlit_app.py         # Streamlit entry point
+requirements.txt         # pinned dependencies for API and UI
 ```
 
 ## Known intentional design choices
