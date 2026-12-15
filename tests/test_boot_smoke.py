@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend import pipeline
+from backend.agents.form_fuzzer_agent import fuzz_forms
 from backend.api import main
 from backend.services import database, scan_session
 from backend.services.model_router import RouterResult
@@ -116,6 +117,17 @@ class BootSmokeTest(unittest.TestCase):
         self.assertEqual(session.status, scan_session.SessionStatus.COMPLETED)
         self.assertTrue(session.completed_at)
         self.assertEqual(session.error_message, "")
+
+    def test_form_fuzzing_stays_disabled_even_if_client_claims_authorization(self):
+        crawl_data = {
+            "url": "https://example.com",
+            "forms": [{"action": "https://example.com/form", "method": "POST"}],
+        }
+        result = fuzz_forms(crawl_data, authorized=True)
+
+        self.assertFalse(result["authorized"])
+        self.assertEqual(result["forms_tested"], 0)
+        self.assertIn("target-scoped authorization", result["errors"][0])
 
 
 if __name__ == "__main__":

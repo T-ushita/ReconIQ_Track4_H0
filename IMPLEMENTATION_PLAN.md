@@ -75,6 +75,9 @@ actionable response rather than pretending to run.
 
 ### Work
 
+- [x] Keep active form fuzzing disabled until target-scoped authorization is
+  implemented, and bind Compose-published services to loopback while the API
+  lacks authentication and tenant isolation.
 - [ ] Replace the client-asserted `fuzzing_authorized` boolean and
   `md5(url)` authorization ID with verifiable, target-scoped authorization.
   Bind authorization to the requester, target, permitted test class, and
