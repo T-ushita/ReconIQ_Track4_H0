@@ -5,7 +5,7 @@ Shows: injection attempts across all scans, external scripts loaded, redirect at
 
 import streamlit as st
 import json
-from scan_session import list_sessions, SessionStatus
+from backend.services.scan_session import list_sessions, SessionStatus
 from collections import Counter
 from datetime import datetime
 

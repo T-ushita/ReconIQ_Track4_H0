@@ -6,7 +6,7 @@ import streamlit as st
 import json
 import os
 import time
-from pipeline import run_pipeline
+from backend.pipeline import run_pipeline
 
 REPORTS_DIR = "reports"
 

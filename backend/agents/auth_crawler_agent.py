@@ -34,7 +34,7 @@ def crawl_authenticated(
         if progress_callback:
             progress_callback("auth", msg, sub)
 
-    client = TinyFish(api_key=os.getenv("TINYFISH_API_KEY"))
+    client = TinyFish(api_key=os.getenv("TINYFISH_API_KEY"), timeout=180.0)
 
     result = {
         "url": url,
@@ -108,11 +108,6 @@ Return structured JSON:
 }}
 """
 
-    import signal as _signal
-    def _auth_timeout(s, f): raise TimeoutError("Auth crawl timed out after 3 minutes")
-    _signal.signal(_signal.SIGALRM, _auth_timeout)
-    _signal.alarm(180)  # 3 min timeout
-
     try:
         with client.agent.stream(url=url, goal=goal) as stream:
             for event in stream:
@@ -160,7 +155,4 @@ Return structured JSON:
     except (Exception, TimeoutError) as e:
         result["error"] = str(e)
         emit(f"Auth crawl timed out/error: {e}", url)
-    finally:
-        _signal.alarm(0)
-
     return result

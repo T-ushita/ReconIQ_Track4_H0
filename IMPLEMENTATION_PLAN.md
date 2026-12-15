@@ -1,6 +1,7 @@
 # ReconIQ Implementation Plan
 
-**Status:** Planned; implementation has not started.
+**Status:** Phase 0 implementation in progress on
+`feature/phase-0-runtime-bootstrap`.
 
 This plan turns the current code and documentation review into ordered,
 reviewable stages. Complete each stage's exit criteria before moving to the
@@ -24,45 +25,45 @@ disabled and the service must not be exposed as a general-purpose scanner.
 
 ### Work
 
-- [ ] Fix `backend/services/scan_session.py`: correct the SQLAlchemy import,
+- [x] Fix `backend/services/scan_session.py`: correct the SQLAlchemy import,
   use `Table`/`Column`, remove the stray character, repair `list_sessions`,
   and avoid shadowing the session factory in `save_session`.
-- [ ] Fix `backend/services/monitored_sites.py`: correct indentation and
+- [x] Fix `backend/services/monitored_sites.py`: correct indentation and
   database references in `add_site`, and use the actual `row_to_dict`
   function.
-- [ ] Fix `backend/api/routes/reports.py`: correct indentation and spelling,
+- [x] Fix `backend/api/routes/reports.py`: correct indentation and spelling,
   import the response/exception types, call the actual S3 presigning
   function, and declare report paths with the required leading slash.
-- [ ] Normalize imports across agents, `pipeline.py`, API routes, and services
+- [x] Normalize imports across agents, `pipeline.py`, API routes, and services
   for the `backend/` package layout. Resolve the `ui/` import boundary so
   both entry points can reach the Streamlit pages without relying on the
   current working directory.
-- [ ] Replace `SIGALRM` timeouts in the crawler, auth crawler, and fuzzer with
+- [x] Replace `SIGALRM` timeouts in the crawler, auth crawler, and fuzzer with
   a timeout mechanism that works from worker threads and on Windows. Ensure a
   timed-out operation terminates or is safely abandoned and reports a clear
   stage error.
-- [ ] Consolidate dependencies into one pinned, deployment-appropriate
+- [x] Consolidate dependencies into one pinned, deployment-appropriate
   requirements file. Add `groq`; pin `torch`; remove `pgvector`, `pandas`,
   and `plotly` if repository-wide usage confirms they are unused. Keep
   dependencies required by the UI and backend.
-- [ ] Split the mixed `backend/app.py` entry point into `backend/api/main.py`
+- [x] Split the mixed `backend/app.py` entry point into `backend/api/main.py`
   and a root Streamlit entry point, preserving route and page behavior.
-- [ ] Rename `backend/deployment/DockerFile` to `Dockerfile`; fix Compose build
+- [x] Rename `backend/deployment/DockerFile` to `Dockerfile`; fix Compose build
   context and command; pass required runtime environment variables; add
   LocalStack bucket initialization and a database healthcheck/gating before
   `init_db()` runs.
-- [ ] Remove import-time Streamlit execution and avoid import-time database
+- [x] Remove import-time Streamlit execution and avoid import-time database
   initialization where needed to make app startup deterministic.
 
 ### Exit criteria
 
-- [ ] Python modules compile and imports work from the documented launch
+- [x] Python modules compile and imports work from the documented launch
   commands.
-- [ ] The API starts independently of Streamlit; the UI starts independently
+- [x] The API starts independently of Streamlit; the UI starts independently
   of the API.
 - [ ] Compose builds from a clean checkout, waits for the database, initializes
   the object-store bucket, and exposes the configured services.
-- [ ] Add a smoke test that boots the API, checks `/health`, and runs one
+- [x] Add a smoke test that boots the API, checks `/health`, and runs one
   deterministic scan through a completed persisted session using fake LLM and
   TinyFish adapters. The test must not make external network calls.
 

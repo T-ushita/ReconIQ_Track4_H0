@@ -23,7 +23,7 @@ def upload_report(session_id: str, report_text: str) -> str:
     Uploads the markdown to S3 and returns the S3 key.
 
     Called in pipeline.py immediately after generate_report() succeeds:
-        from storage.s3_store import upload_report
+        from backend.storage.s3_store import upload_report
         s3_key = upload_report(session.session_id, report_md)
         session.report_md = s3_key   # store key, not content
         save_session(session)

@@ -5,7 +5,7 @@ Reports page — view all scan reports with styled tiles.
 import streamlit as st
 import json
 import os
-from scan_session import (
+from backend.services.scan_session import (
     get_history_summaries,
     clear_all_sessions
 )

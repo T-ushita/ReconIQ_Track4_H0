@@ -1,36 +1,14 @@
-"""
-ReconIQ — Streamlit App
-Main entry point with sidebar navigation.
-
-NOTE: This module also constructs a FastAPI `app` object (below) with the
-/api/v1 routers attached. That FastAPI app is the same scan engine exposed
-as an HTTP API (see api/routes/) — to serve it, run
-`uvicorn app:app --port 8000` separately from the Streamlit process
-(`streamlit run app.py`). Both entry points share pipeline.py and
-scan_session.py, so scans created via either interface show up in the same
-session store / dashboard. See api/routes/scans.py for the async polling
-contract.
-"""
+"""ReconIQ Streamlit application entry point."""
 
 import streamlit as st
 from dotenv import load_dotenv
-from fastapi import FastAPI
-from api.routes.scans import router as scans_router
-from api.routes.reports import router as reports_router
-from api.routes.health import router as health_router
-from api.routes.sessions import router as sessions_router
 
-app = FastAPI(
-    title="ReconIQ",
-    version="1.0.0"
-)
-
-app.include_router(scans_router)
-app.include_router(reports_router)
-app.include_router(health_router)
-app.include_router(sessions_router)
+from backend.services.monitored_sites import init_monitored_table
+from backend.services.scan_session import init_db
 
 load_dotenv()
+init_db()
+init_monitored_table()
 
 st.set_page_config(
     page_title="ReconIQ",

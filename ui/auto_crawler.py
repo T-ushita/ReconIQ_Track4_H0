@@ -8,8 +8,16 @@ import json
 import os
 import time
 import threading
-from pipeline import run_pipeline
-from crawler_state import load_state, save_state, default_state, add_to_queue, pop_next, mark_visited, add_scan_result
+from backend.pipeline import run_pipeline
+from backend.services.crawler_state import (
+    load_state,
+    save_state,
+    default_state,
+    add_to_queue,
+    pop_next,
+    mark_visited,
+    add_scan_result,
+)
 
 HISTORY_FILE = "scan_history.json"
 REPORTS_DIR = "reports"

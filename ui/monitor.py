@@ -5,7 +5,7 @@ Add/remove sites, set scan frequency, view scan history and diffs.
 
 import streamlit as st
 from datetime import datetime, timedelta
-from monitored_sites import (
+from backend.services.monitored_sites import (
     load_monitored, add_site, remove_site, toggle_site,
     get_diff, SCHEDULE_INTERVALS, start_scheduler,
 )

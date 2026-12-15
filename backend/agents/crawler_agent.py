@@ -4,10 +4,10 @@ Navigates real websites, discovers links, pages, forms, scripts, API endpoints.
 Streams live progress via SSE.
 """
 
+import json
 import os
 from tinyfish import TinyFish
 from dotenv import load_dotenv
-import json, os
 
 load_dotenv()
 
@@ -39,7 +39,7 @@ def crawl_url(url: str, progress_callback=None) -> dict:
     progress_callback(event_type, message) is called for each SSE event.
     Returns structured crawl result dict.
     """
-    client = TinyFish(api_key=os.getenv("TINYFISH_API_KEY"))
+    client = TinyFish(api_key=os.getenv("TINYFISH_API_KEY"), timeout=300.0)
 
     goal = """
     Perform a security-focused crawl of this website. Extract:
@@ -71,15 +71,6 @@ def crawl_url(url: str, progress_callback=None) -> dict:
         "raw_result": None,
         "error": None,
     }
-
-    import signal
-
-    def _timeout_handler(signum, frame):
-        raise TimeoutError("TinyFish crawl exceeded 5-minute timeout")
-
-    # Set a 5-minute hard timeout on the entire crawl
-    signal.signal(signal.SIGALRM, _timeout_handler)
-    signal.alarm(300)
 
     try:
         with client.agent.stream(url=url, goal=goal) as stream:
@@ -128,7 +119,4 @@ def crawl_url(url: str, progress_callback=None) -> dict:
         result["error"] = str(e)
         if progress_callback:
             progress_callback("ERROR", str(e))
-    finally:
-        signal.alarm(0)  # Cancel the alarm
-
     return result

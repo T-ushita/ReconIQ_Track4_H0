@@ -117,7 +117,7 @@ def get_injection_log() -> list[dict]:
     Aggregate injection detections across all completed sessions.
     Replaces the old injection_attempts.json — used by the Agent Security Audit panel.
     """
-    from scan_session import list_sessions, SessionStatus
+    from backend.services.scan_session import list_sessions, SessionStatus
     import json as _json
 
     all_detections = []

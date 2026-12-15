@@ -11,21 +11,21 @@ import ipaddress
 import re
 from urllib.parse import urlparse
 from datetime import datetime
-from storage.s3_store import upload_report   
+from backend.storage.s3_store import upload_report
 
-from agents.crawler_agent import crawl_url
-from agents.form_fuzzer_agent import fuzz_forms
-from agents.auth_crawler_agent import crawl_authenticated
-from agents.recon_agent import run_recon
-from agents.vuln_detection_agent import detect_vulnerabilities
-from agents.triage_agent import triage_vulnerabilities
-from agents.report_agent import generate_report
-from agents.verifier_agent import verify_vulnerabilities
-from confidence import calculate_consensus_confidence
-from scan_context import ScanContext
-from scan_session import (
+from backend.agents.crawler_agent import crawl_url
+from backend.agents.form_fuzzer_agent import fuzz_forms
+from backend.agents.auth_crawler_agent import crawl_authenticated
+from backend.agents.recon_agent import run_recon
+from backend.agents.vuln_detection_agent import detect_vulnerabilities
+from backend.agents.triage_agent import triage_vulnerabilities
+from backend.agents.report_agent import generate_report
+from backend.agents.verifier_agent import verify_vulnerabilities
+from backend.services.confidence import calculate_consensus_confidence
+from backend.services.scan_context import ScanContext
+from backend.services.scan_session import (
     ScanSession, SessionStatus, create_session, save_session,
-    update_session_status, get_session,
+    get_session,
 )
 import json
 
@@ -245,7 +245,10 @@ def run_pipeline(
             if crawl_data.get("error"):
                 emit("error", f"Crawl failed: {crawl_data['error']}")
                 result["error"] = crawl_data["error"]
-                update_session_status(session.session_id, SessionStatus.FAILED, crawl_data["error"])
+                session.status = SessionStatus.FAILED
+                session.completed_at = datetime.now().isoformat()
+                session.error_message = crawl_data["error"]
+                save_session(session)
                 return result
 
             links_n = len(crawl_data.get("links", []))
@@ -473,7 +476,9 @@ def run_pipeline(
             session.duration_seconds = (
                 datetime.now() - datetime.fromisoformat(session.started_at)
             ).total_seconds() if session.started_at else 0
-            update_session_status(session.session_id, SessionStatus.COMPLETED)
+            session.status = SessionStatus.COMPLETED
+            session.completed_at = datetime.now().isoformat()
+            session.error_message = ""
             save_session(session)
 
             emit("report", "Scan complete — remediation plan generated")
@@ -482,7 +487,9 @@ def run_pipeline(
         except Exception as e:
             result["error"] = str(e)
             emit("error", f"Pipeline error: {str(e)}")
-            update_session_status(session.session_id, SessionStatus.FAILED, str(e))
+            session.status = SessionStatus.FAILED
+            session.completed_at = datetime.now().isoformat()
+            session.error_message = str(e)
             save_session(session)
 
         return result

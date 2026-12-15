@@ -143,7 +143,7 @@ def fuzz_forms(crawl_data: dict, authorized: bool = False, progress_callback=Non
 
     xss_payloads, sqli_payloads = _randomize_payloads(authorized)
 
-    client = TinyFish(api_key=os.getenv("TINYFISH_API_KEY"))
+    client = TinyFish(api_key=os.getenv("TINYFISH_API_KEY"), timeout=120.0)
     emit(f"Found {len(forms)} form(s) — starting authorized payload fuzzing", url)
 
     for i, form in enumerate(forms[:5]):  # extended to 5 forms
@@ -182,11 +182,6 @@ Report your findings as JSON:
 }}
 """
                 try:
-                    import signal as _signal
-                    def _fuzz_timeout(s, f): raise TimeoutError("Fuzz timed out")
-                    _signal.signal(_signal.SIGALRM, _fuzz_timeout)
-                    _signal.alarm(120)
-
                     fuzz_result = {"payload": payload, "payload_type": payload_type, "form_action": action}
 
                     with client.agent.stream(url=url, goal=goal) as stream:
@@ -239,8 +234,6 @@ Report your findings as JSON:
                 except (Exception, TimeoutError) as e:
                     result["errors"].append(str(e))
                     emit(f"Skipping form (timeout/error): {e}", action)
-                finally:
-                    _signal.alarm(0)
 
         result["forms_tested"] += 1
 

@@ -1,6 +1,11 @@
-from fastapi import APIRouter
-from scan_session import get_session
-from storage.s3_store import upload_report, get_report_text
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import PlainTextResponse, RedirectResponse
+
+from backend.services.scan_session import get_session
+from backend.storage.s3_store import (
+    get_report_preassigned_url,
+    get_report_text,
+)
 
 router = APIRouter(
     prefix="/api/v1/reports",
@@ -8,24 +13,23 @@ router = APIRouter(
 )
 
 
-@router.get("{session_id}")
+@router.get("/{session_id}")
 async def get_report(session_id: str):
 
     session = get_session(session_id)
 
-     if not session:
+    if not session:
         raise HTTPException(status_code=404, detail="Session not found")
  
     try:
-        text_content = get_report_t fext(session_id)
-        from fastapi.responses import PlainTextResponse
+        text_content = get_report_text(session_id)
         return PlainTextResponse(content=text_content, media_type="text/markdown")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch report: {e}")
 
 
 
-@router.get("{session_id}/download")
+@router.get("/{session_id}/download")
 async def download_report(session_id: str):
     """
     Returns a redirect to a presigned S3 URL for the report markdown.
@@ -44,7 +48,7 @@ async def download_report(session_id: str):
         )
  
     try:
-        presigned_url = get_report_presigned_url(session_id)
+        presigned_url = get_report_preassigned_url(session_id)
         return RedirectResponse(url=presigned_url)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate download URL: {e}")

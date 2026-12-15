@@ -4,25 +4,13 @@ Supports 24h / 7d / 30d schedules, diff tracking, and webhook notifications.
 """
 
 import json
-import os
-import time
 import threading
 from datetime import datetime, timedelta
 
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import text
 
-from pipeline import run_pipeline
-from scan_session import ScanSession, SessionStatus, create_session, save_session
-
-engine = create_engine(
-    os.environ["DATABASE_URL"],
-    pool_pre_ping=True,  # recycle stale connections
-    pool_size=5,
-    max_overflow=10,
-)
-
-session = sessionmaker(bind=engine)
+from backend.pipeline import run_pipeline
+from backend.services.database import get_session_factory
 
 SCHEDULE_INTERVALS = {
     "24h": 86400,
@@ -36,7 +24,7 @@ def init_monitored_table():
     Create monitored_sites table if it doesn't exist.
     Called once at module import. Safe to call multiple times.
     """
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         db_session.execute(
             text(
                 """
@@ -78,7 +66,7 @@ def row_to_dict(row) -> dict:
 
 def load_monitored() -> list:
     """Return all monitored site records as a list of dicts."""
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         rows = db_session.execute(
             text("SELECT * FROM monitored_sites ORDER BY added_at DESC")
         ).mappings().fetchall()
@@ -88,7 +76,7 @@ def load_monitored() -> list:
 
 def save_monitored(sites: list):
     """Persist the full sites list back to DB."""
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         for site in sites:
             # Upsert: insert new or update existing by primary key (url)
             sql = text(
@@ -120,7 +108,7 @@ def save_monitored(sites: list):
 
 def add_site(url: str, schedule: str = "7d", webhook_url: str = "") -> dict:
     """ Add a new site to monitoring, or update schedule/webhook if it already exists."""
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         sql = text("""
             INSERT INTO monitored_sites
                 (url, schedule, webhook_url, active, added_at,
@@ -134,7 +122,7 @@ def add_site(url: str, schedule: str = "7d", webhook_url: str = "") -> dict:
                                        monitored_sites.webhook_url),
                 active      = TRUE
         """)
-         db_session.execute(sql, {
+        db_session.execute(sql, {
             "url":         url,
             "schedule":    schedule,
             "webhook_url": webhook_url,
@@ -142,17 +130,17 @@ def add_site(url: str, schedule: str = "7d", webhook_url: str = "") -> dict:
         })
         db_session.commit()
  
-        row = db.execute(
+        row = db_session.execute(
             text("SELECT * FROM monitored_sites WHERE url = :url"),
             {"url": url}
         ).mappings().fetchone()
  
-    return _row_to_dict(row)
+    return row_to_dict(row)
 
 
 def remove_site(url: str):
     """Remove a site from monitoring."""
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         sql = text("DELETE FROM monitored_sites WHERE url = :url")
         db_session.execute(sql, {"url": url})
         db_session.commit()
@@ -160,7 +148,7 @@ def remove_site(url: str):
 
 def toggle_site(url: str, active: bool):
     """Pause or resume a monitored site. Signature UNCHANGED."""
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         sql = text("UPDATE monitored_sites SET active = :active WHERE url = :url")
         db_session.execute(sql, {"active": active, "url": url})
         db_session.commit()
@@ -316,5 +304,3 @@ def start_scheduler():
 def stop_scheduler():
     global scheduler_stop
     scheduler_stop.set()
-
-init_monitored_table()

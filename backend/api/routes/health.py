@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from scan_session import list_sessions
+from backend.services.scan_session import list_sessions
 
 router = APIRouter(tags=["Health"])
 

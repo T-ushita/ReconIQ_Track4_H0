@@ -4,32 +4,24 @@ Uses Aurora PostgreSQL via SQLAlchemy to store session records.
 Each session is a self-contained unit that can be queued, replayed, or compared.
 """
 
-import os
 import json
 import uuid
 from datetime import datetime
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 
-from sqlachemy import (
-    create_engine, text, table, column, String, Integer, Float,
-     DateTime, Text, Boolean, MetaData
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Float,
+    MetaData,
+    String,
+    Table,
+    Text,
+    text,
 )
 
-from sqlalchemy.orm import sessionmaker
-
-# engine setup
-# Aurora Serverless, setting pool_pre_ping=True so stale connections 
-# after Aurora's auto-pause are transparently recycled.
-
-engine =  create_engine(
-    os.environ["DATABASE_URL"],
-    pool_pre_ping=True, # recycle stale connections
-    pool_size=5,
-    max_overflow=10,
-)
-
-session = sessionmaker(bind=engine)
+from backend.services.database import get_engine, get_session_factory
 
 # ── SQLAlchemy metadata + table definition ────────────────────────────────────
 metadata = MetaData()
@@ -119,21 +111,21 @@ def init_db():
     """Create the sessions table if it doesn't exist.
     Safe to call multiple times (checkfirst=True).
     Run once on app startup to ensure the table exists before any session operations."""
-    metadata.create_all(engine, checkfirst=True)
+    metadata.create_all(get_engine(), checkfirst=True)
 
 def create_session(target_url: str, fuzzing_authorized: bool = False) -> ScanSession:
     """Create a new scan session with QUEUED status."""
-    session = ScanSession(
+    scan_session = ScanSession(
         target_url=target_url,
         fuzzing_authorized=fuzzing_authorized,
     )
-    save_session(session)
-    return session
+    save_session(scan_session)
+    return scan_session
 
-def save_session(session: ScanSession):
-    """Insert or update a session in Aurora PostgreSQL."""s
+def save_session(scan_session: ScanSession):
+    """Insert or update a session in Aurora PostgreSQL."""
     
-    row = session.to_db_row()
+    row = scan_session.to_db_row()
     # Build the SET clause for the upsert update branch
     # (all columns except the primary key)
     non_pk_columns = [k for k in row.keys() if k != "session_id"]
@@ -145,14 +137,14 @@ def save_session(session: ScanSession):
         ON CONFLICT (session_id) DO UPDATE SET {set_clause}
     """)
 
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         db_session.execute(sql, row)
         db_session.commit()
 
 def get_session(session_id: str) -> ScanSession | None:
     """Retrieve a single session by ID."""
     sql = text("SELECT * FROM scan_sessions WHERE session_id = :session_id")
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         row = db_session.execute(sql, {"session_id": session_id}).mappings().fetchone()
     if row is None:
         return None
@@ -166,14 +158,14 @@ def list_sessions(
 
     """List sessions newest-first with optional status filter."""
 
-    if status: 
+    if status:
         sql = text("""
         SELECT * FROM scan_sessions
             WHERE status = :status
             ORDER BY created_at DESC
             LIMIT :limit OFFSET :offset
         """)
-    params = {"status": status.value, "limit": limit, "offset": offset}
+        params = {"status": status.value, "limit": limit, "offset": offset}
     else:
         sql = text("""
         SELECT * FROM scan_sessions
@@ -182,7 +174,7 @@ def list_sessions(
         """)
         params = {"limit": limit, "offset": offset}
 
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         rows = db_session.execute(sql, params).mappings().fetchall()
 
     return [ScanSession.from_db_row(dict(row)) for row in rows]
@@ -196,7 +188,7 @@ def count_sessions(status: SessionStatus = None) -> int:
         sql = text("SELECT COUNT(*) AS cnt FROM scan_sessions")
         params = {}
  
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         row = db_session.execute(sql, params).mappings().fetchone()
     return row["cnt"]
 
@@ -234,7 +226,7 @@ def update_session_status(session_id: str, status: SessionStatus, error: str = "
         """)
         params = {"status": status.value, "session_id": session_id}
 
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         db_session.execute(sql, params)
         db_session.commit()
 
@@ -276,9 +268,6 @@ def get_history_summaries(limit: int = 200) -> list[dict]:
 
 def clear_all_sessions():
     """Delete all scan session records. Used by the 'Clear All History' UI action."""
-    with session() as db_session:
+    with get_session_factory()() as db_session:
         db_session.execute(text("DELETE FROM scan_sessions"))
         db_session.commit()
-        
-# Initialize DB on import
-init_db()

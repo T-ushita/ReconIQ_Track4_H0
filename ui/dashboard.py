@@ -5,7 +5,7 @@ Groups scans by domain and shows trend sparklines per target.
 
 import streamlit as st
 from collections import defaultdict
-from scan_session import get_history_summaries
+from backend.services.scan_session import get_history_summaries
 
 
 def group_by_domain(history: list) -> dict:

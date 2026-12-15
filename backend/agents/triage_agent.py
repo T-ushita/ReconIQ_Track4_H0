@@ -7,9 +7,9 @@ import os
 import json
 from groq import Groq
 from dotenv import load_dotenv
-from model_router import route_llm_call, TaskType, RouterResult
-from prompt_guard import sanitize_dict
-from output_validator import validate_triage, safe_json_parse
+from backend.services.model_router import route_llm_call, TaskType, RouterResult
+from backend.services.prompt_guard import sanitize_dict
+from backend.services.output_validator import validate_triage, safe_json_parse
 
 load_dotenv()
 
@@ -185,12 +185,13 @@ Return JSON:
 }}
 """
 
-from sentence_transformers import SentenceTransformer, util as st_util
 _embed_model = None
 
 def _get_embed_model():
     global _embed_model
     if _embed_model is None:
+        from sentence_transformers import SentenceTransformer
+
         _embed_model = SentenceTransformer("all-MiniLM-L6-v2")  # 80MB, fast
     return _embed_model
 
@@ -201,6 +202,8 @@ def _semantic_dedup(vulnerabilities: list[dict], threshold: float = 0.85) -> tup
     """
     if len(vulnerabilities) < 2:
         return vulnerabilities, 0
+
+    from sentence_transformers import util as st_util
 
     model = _get_embed_model()
     texts = [f"{v.get('title', '')} {v.get('location', '')} {v.get('type', '')}" for v in vulnerabilities]
