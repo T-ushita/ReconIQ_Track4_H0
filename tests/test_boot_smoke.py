@@ -17,6 +17,12 @@ from backend.services import database, scan_session
 from backend.services.model_router import RouterResult
 
 
+def fake_upload_report(session_id, report):
+    if not isinstance(report, str):
+        raise TypeError("Expected report content as text")
+    return f"reports/{session_id}.md"
+
+
 class BootSmokeTest(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine(
@@ -78,7 +84,7 @@ class BootSmokeTest(unittest.TestCase):
             mock.patch.object(
                 pipeline,
                 "upload_report",
-                side_effect=lambda session_id, report: f"reports/{session_id}.md",
+                side_effect=fake_upload_report,
             ),
         ]
         for patcher in self.patches:

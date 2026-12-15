@@ -13,7 +13,7 @@ from backend.services.scan_session import init_db
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_: FastAPI):
     init_db()
     init_monitored_table()
     yield
